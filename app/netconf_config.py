@@ -114,7 +114,7 @@ def build_delete(number):
 
 def pretty(xml_text):
     texto = minidom.parseString(xml_text).toprettyxml(indent="  ")
-    return "\n".join(l for l in texto.splitlines() if l.strip())
+    return "\n".join(linea for linea in texto.splitlines() if linea.strip())
 
 
 def parse_interfaces(xml_text):
