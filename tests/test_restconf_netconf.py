@@ -82,4 +82,21 @@ def test_netconf_loopback_template_is_valid_xml():
 
     root = ET.fromstring(netconf_config.build_loopback(5, "10.5.5.5", "255.255.255.0", "d"))
 
-    assert root.tag == "config"
+    assert root.tag.endswith("}config")
+    xml_text = netconf_config.build_loopback(
+        5, "10.5.5.5", "255.255.255.0", "d")
+    assert 'operation="replace"' in xml_text
+    assert "<name>Loopback5</name>" in xml_text
+    assert "<ip>10.5.5.5</ip>" in xml_text
+
+
+def test_netconf_filter_and_delete_payloads():
+    assert "<name>Loopback7</name>" in netconf_config.filter_xml(7)
+    assert 'operation="remove"' in netconf_config.build_delete(7)
+
+
+def test_netconf_rejects_invalid_ip():
+    import pytest
+
+    with pytest.raises(netconf_config.NetconfError):
+        netconf_config.validate_params(5, "999.1.1.1", "255.255.255.0")

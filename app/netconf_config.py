@@ -12,6 +12,7 @@ import argparse
 import ipaddress
 import os
 import sys
+import xml.etree.ElementTree as ET
 from xml.dom import minidom
 from xml.sax.saxutils import escape
 
@@ -23,6 +24,7 @@ NS_IF = "urn:ietf:params:xml:ns:yang:ietf-interfaces"
 NS_IP = "urn:ietf:params:xml:ns:yang:ietf-ip"
 NS_TYPE = "urn:ietf:params:xml:ns:yang:iana-if-type"
 NS_NC = "urn:ietf:params:xml:ns:netconf:base:1.0"
+NS = {"if": NS_IF, "ip": NS_IP}
 
 
 class NetconfError(Exception):
@@ -115,6 +117,32 @@ def pretty(xml_text):
     return "\n".join(l for l in texto.splitlines() if l.strip())
 
 
+def parse_interfaces(xml_text):
+    """Extrae nombre, descripción, estado e IP de la respuesta XML."""
+    if isinstance(xml_text, str):
+        xml_text = xml_text.encode("utf-8")
+    root = ET.fromstring(xml_text)
+    result = []
+    for itf in root.iter("{%s}interface" % NS["if"]):
+        ip_node = itf.find("ip:ipv4/ip:address/ip:ip", NS)
+        result.append({
+            "name": itf.findtext("if:name", "-", NS),
+            "description": itf.findtext("if:description", "-", NS),
+            "enabled": itf.findtext("if:enabled", "-", NS),
+            "ip": ip_node.text if ip_node is not None else "-",
+        })
+    return result
+
+
+def print_interfaces(interfaces):
+    print("{:<22} {:<8} {:<18} {}".format(
+        "Interfaz", "Activa", "IPv4", "Descripción"))
+    print("-" * 75)
+    for itf in interfaces:
+        print("{:<22} {:<8} {:<18} {}".format(
+            itf["name"], itf["enabled"], itf["ip"], itf["description"]))
+
+
 def get_interfaces_xml(session, number=None):
     """Devuelve el XML filtrado, o None si la loopback no existe."""
     reply = session.get_config(source="running",
@@ -126,10 +154,12 @@ def get_interfaces_xml(session, number=None):
     return pretty(data)
 
 
-def show_loopback(session, number):
+def show_loopback(session, number, table=False):
     xml_text = get_interfaces_xml(session, number)
     if xml_text is None:
         print("Loopback{} no existe en el dispositivo.".format(number))
+    elif table:
+        print_interfaces(parse_interfaces(xml_text))
     else:
         print(xml_text)
 
@@ -149,6 +179,8 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="action", required=True)
     getp = sub.add_parser("get", help="get-config con filtro subtree")
     getp.add_argument("--loopback", type=int, default=None)
+    getp.add_argument("--tabla", action="store_true",
+                      help="mostrar tabla en vez de XML")
     setp = sub.add_parser("set", help="crear o actualizar una loopback")
     setp.add_argument("--loopback", type=int, default=2611)
     setp.add_argument("--ip", default="10.26.11.1")
@@ -168,9 +200,13 @@ def main(argv=None):
         with connect(config) as session:
             if args.action == "get":
                 if args.loopback is None:
-                    print(get_interfaces_xml(session))
+                    xml_text = get_interfaces_xml(session)
+                    if args.tabla:
+                        print_interfaces(parse_interfaces(xml_text))
+                    else:
+                        print(xml_text)
                 else:
-                    show_loopback(session, args.loopback)
+                    show_loopback(session, args.loopback, args.tabla)
             elif args.action == "set":
                 print("--- Antes ---")
                 show_loopback(session, args.loopback)
