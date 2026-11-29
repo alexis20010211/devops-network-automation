@@ -17,7 +17,8 @@ from app import formats
 
 API_URL = "https://webexapis.com/v1/messages"
 TIMEOUT = 15
-DEFAULT_REPORT = Path(__file__).resolve().parent.parent / "reports" / "inventory.json"
+DEFAULT_REPORT = (Path(__file__).resolve().parent.parent
+                  / "reports" / "inventory.json")
 
 
 class WebexError(Exception):
@@ -33,6 +34,11 @@ def load_config():
     return {"token": token, "room_id": room_id}
 
 
+def format_counts(counts):
+    """Convierte {clave: cantidad} en 'clave: cantidad, ...'."""
+    return ", ".join("{}: {}".format(k, v) for k, v in counts.items())
+
+
 def build_message(devices):
     """Arma el mensaje en Markdown; marca los dispositivos no alcanzables."""
     summary = formats.summarize(devices)
@@ -40,8 +46,8 @@ def build_message(devices):
     lines = [
         "**Inventario de red** - {} dispositivos".format(summary["total"]),
         "",
-        "- Por tipo: " + ", ".join("{}: {}".format(k, v) for k, v in summary["by_type"].items()),
-        "- Por estado: " + ", ".join("{}: {}".format(k, v) for k, v in summary["by_status"].items()),
+        "- Por tipo: " + format_counts(summary["by_type"]),
+        "- Por estado: " + format_counts(summary["by_status"]),
     ]
     if down:
         lines.append("")
