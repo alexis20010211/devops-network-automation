@@ -10,3 +10,9 @@ tests/
 ansible/
 Jenkinsfile
 *.md
+.env.*
+backups/
+*.bak
+.flake8
+requirements-dev.txt
+Dockerfile.bak
