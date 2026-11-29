@@ -51,8 +51,9 @@ def main():
             print("  -", s.get("siteNameHierarchy") or s.get("name"))
         print("Dispositivos de red:", len(dispositivos))
         for d in dispositivos[:8]:
-            print("  - %s | %s | %s" % (d.get("hostname"), d.get("platformId"),
-                                         d.get("softwareVersion")))
+            datos = (d.get("hostname"), d.get("platformId"),
+                     d.get("softwareVersion"))
+            print("  - %s | %s | %s" % datos)
     except (RuntimeError, requests.RequestException) as err:
         print("Error:", err)
         sys.exit(1)
