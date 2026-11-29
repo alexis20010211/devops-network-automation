@@ -1,0 +1,19 @@
+---
+- name: Respaldo del running-config del Catalyst 9000v (sandbox)
+  hosts: switches
+  gather_facts: false
+  vars:
+    backup_dir: "{{ playbook_dir }}/../backups"
+
+  tasks:
+    - name: Guardar running-config en la carpeta backups
+      ios_config:
+        backup: true
+        backup_options:
+          dir_path: "{{ backup_dir }}"
+          filename: "{{ inventory_hostname }}_{{ lookup('pipe', 'date +%Y%m%d_%H%M%S') }}.cfg"
+      register: respaldo
+
+    - name: Mostrar la ruta del respaldo
+      debug:
+        msg: "Respaldo guardado en {{ respaldo.backup_path }}"
