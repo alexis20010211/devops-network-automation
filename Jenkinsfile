@@ -40,9 +40,32 @@ pipeline {
             }
         }
 
+        stage('Seguridad (bandit + pip-audit)') {
+            steps {
+                sh '''
+                    . .venv/bin/activate
+                    pip install -q bandit pip-audit
+                    echo "=== bandit (analisis estatico) ==="
+                    bandit -r app -ll || true
+                    echo "=== pip-audit (dependencias) ==="
+                    pip-audit -r requirements.txt || true
+                '''
+            }
+        }
+
         stage('Docker build') {
             steps {
                 sh 'docker build -t $IMAGE .'
+            }
+        }
+
+        stage('Escaneo de imagen (Trivy)') {
+            steps {
+                sh '''
+                    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+                        aquasec/trivy:0.50.1 image --severity HIGH,CRITICAL \
+                        --ignore-unfixed --exit-code 0 $IMAGE
+                '''
             }
         }
 
