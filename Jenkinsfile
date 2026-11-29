@@ -1,81 +1,79 @@
-// Pipeline CI/CD: obtiene el código, prueba, construye la imagen y la ejecuta.
-// Credenciales: crear en Jenkins una credencial "Username with password"
-// con id "dnac-credentials" (no se escriben en este archivo).
 pipeline {
     agent any
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
 
     environment {
         IMAGE = "devops-network-automation:${env.BUILD_NUMBER}"
     }
 
     stages {
-        stage('Obtener codigo') {
+        stage('Checkout') {
             steps {
                 checkout scm
+                sh 'git log -1 --oneline'
             }
         }
 
-        stage('Instalar dependencias') {
+        stage('Entorno Python') {
             steps {
                 sh '''
-                    python3 -m venv venv
-                    . venv/bin/activate
-                    pip install --quiet -r requirements.txt
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    pip install -q -r requirements-dev.txt
                 '''
             }
         }
 
-        stage('Pruebas') {
+        stage('Lint (flake8)') {
             steps {
-                sh '''
-                    . venv/bin/activate
-                    python3 -m pytest -v --junitxml=reports/junit.xml
-                '''
-            }
-            post {
-                always {
-                    junit 'reports/junit.xml'
-                }
+                sh '. .venv/bin/activate && flake8 --max-line-length=100 app tests'
             }
         }
 
-        stage('Analisis') {
+        stage('Pruebas (pytest)') {
             steps {
-                sh '''
-                    . venv/bin/activate
-                    python3 -m py_compile app/*.py
-                '''
+                sh '. .venv/bin/activate && pytest -q'
             }
         }
 
-        stage('Construir imagen') {
+        stage('Docker build') {
             steps {
                 sh 'docker build -t $IMAGE .'
             }
         }
 
-        stage('Desplegar') {
+        stage('Ejecutar contenedor') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'dnac-credentials',
-                                                  usernameVariable: 'DNAC_USERNAME',
-                                                  passwordVariable: 'DNAC_PASSWORD')]) {
-                    sh '''
-                        mkdir -p reports
-                        docker run --rm --user "$(id -u):$(id -g)" \
-                            -e DNAC_URL=https://sandboxdnac.cisco.com \
-                            -e DNAC_USERNAME -e DNAC_PASSWORD \
-                            -e DNAC_VERIFY_SSL=false \
-                            -v "$WORKSPACE/reports:/app/reports" \
-                            $IMAGE --source api
-                    '''
-                }
+                sh '''
+                    mkdir -p reports
+                    docker run --rm --user "$(id -u):$(id -g)" \
+                        -v "$WORKSPACE/reports:/app/reports" $IMAGE --source demo
+                '''
+                archiveArtifacts artifacts: 'reports/*.json', allowEmptyArchive: true
             }
         }
     }
 
     post {
         always {
-            archiveArtifacts artifacts: 'reports/inventory.*', allowEmptyArchive: true
+            withCredentials([
+                string(credentialsId: 'webex-token', variable: 'WEBEX_TOKEN'),
+                string(credentialsId: 'webex-room-id', variable: 'WEBEX_ROOM_ID')
+            ]) {
+                sh '''
+                    curl -s -o /dev/null -w "Webex HTTP %{http_code}\\n" \
+                        -X POST https://webexapis.com/v1/messages \
+                        -H "Authorization: Bearer $WEBEX_TOKEN" \
+                        --form-string "roomId=$WEBEX_ROOM_ID" \
+                        --form-string "markdown=Jenkins **$JOB_NAME** #$BUILD_NUMBER: **${BUILD_RESULT:-finalizado}** - $BUILD_URL"
+                '''
+            }
         }
+        success { echo 'Pipeline OK' }
+        failure { echo 'Pipeline FALLO' }
     }
 }
