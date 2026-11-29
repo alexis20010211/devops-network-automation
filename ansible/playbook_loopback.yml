@@ -1,0 +1,37 @@
+---
+- name: Configurar y verificar una Loopback en el Catalyst 9000v (sandbox)
+  hosts: switches
+  gather_facts: false
+  vars:
+    loopback: 2611
+    loopback_ip: 10.26.11.3
+    loopback_mask: 255.255.255.0
+    loopback_desc: "Taller DevOps - Ansible"
+
+  tasks:
+    - name: Estado inicial de la interfaz
+      ios_command:
+        commands:
+          - "show ip interface brief | include Loopback{{ loopback }}"
+      register: antes
+
+    - name: Mostrar estado inicial
+      debug:
+        var: antes.stdout_lines
+
+    - name: Aplicar configuracion de la Loopback
+      ios_config:
+        parents: "interface Loopback{{ loopback }}"
+        lines:
+          - "description {{ loopback_desc }}"
+          - "ip address {{ loopback_ip }} {{ loopback_mask }}"
+
+    - name: Verificar configuracion aplicada
+      ios_command:
+        commands:
+          - "show running-config interface Loopback{{ loopback }}"
+      register: despues
+
+    - name: Mostrar configuracion final
+      debug:
+        var: despues.stdout_lines
