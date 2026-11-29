@@ -83,6 +83,7 @@ pipeline {
 
     post {
         always {
+            script { env.RESULTADO = currentBuild.currentResult }
             withCredentials([
                 string(credentialsId: 'webex-token', variable: 'WEBEX_TOKEN'),
                 string(credentialsId: 'webex-room-id', variable: 'WEBEX_ROOM_ID')
@@ -92,7 +93,7 @@ pipeline {
                         -X POST https://webexapis.com/v1/messages \
                         -H "Authorization: Bearer $WEBEX_TOKEN" \
                         --form-string "roomId=$WEBEX_ROOM_ID" \
-                        --form-string "markdown=Jenkins **$JOB_NAME** #$BUILD_NUMBER: **${BUILD_RESULT:-finalizado}** - $BUILD_URL"
+                        --form-string "markdown=Jenkins **$JOB_NAME** #$BUILD_NUMBER: **$RESULTADO** - $BUILD_URL"
                 '''
             }
         }
