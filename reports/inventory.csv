@@ -1,0 +1,3 @@
+hostname,type,management_ip,status
+R1,router,192.168.1.1,simulado
+SW1,switch,192.168.1.2,simulado

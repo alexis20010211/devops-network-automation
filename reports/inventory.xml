@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<inventory generated_at="2026-11-29T22:38:40.276656+00:00" source="demo" total_devices="2"><device><hostname>R1</hostname><type>router</type><management_ip>192.168.1.1</management_ip><status>simulado</status></device><device><hostname>SW1</hostname><type>switch</type><management_ip>192.168.1.2</management_ip><status>simulado</status></device></inventory>
