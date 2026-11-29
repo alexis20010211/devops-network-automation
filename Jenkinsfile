@@ -36,7 +36,7 @@ pipeline {
 
         stage('Pruebas (pytest)') {
             steps {
-                sh '. .venv/bin/activate && pytest -q'
+                sh '. .venv/bin/activate && python -m pytest -q'
             }
         }
 
